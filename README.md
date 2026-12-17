@@ -20,7 +20,7 @@ npm install
 npm run dev
 ```
 
-The client is at <http://localhost:5173>; the API is at <http://localhost:4000>. Check <http://localhost:4000/health> for database connectivity.
+The client is at <http://localhost:5173>; the API is at <https://random-connection.onrender.com>. Check <https://random-connection.onrender.com/health> for database connectivity.
 
 On the first server startup, a super-admin account is created. Its email and one-time generated password are printed in the server terminal. Save the password; it is not shown again. Sign in at <http://localhost:5173/admin/login>.
 
