@@ -6,9 +6,9 @@ export default defineConfig({
   server: {
     port: 5173,
     proxy: {
-      "/api": "https://random-connection.onrender.com",
+      "/api": "http://localhost:4000",
       "/socket.io": {
-        target: "https://random-connection.onrender.com",
+        target: "http://localhost:4000",
         ws: true
       }
     }

@@ -9,11 +9,13 @@ import { Session } from "../models/Session.js";
 import { env } from "../config/env.js";
 import { signAdminSession } from "../services/adminSession.js";
 import { endActiveRoom } from "../services/matchingService.js";
+import { cookiePolicy } from "../utils/cookiePolicy.js";
 
+const adminCookiePolicy = cookiePolicy("strict");
 const ADMIN_COOKIE_OPTIONS = {
   httpOnly: true,
-  secure: process.env.NODE_ENV === "production",
-  sameSite: process.env.NODE_ENV === "production" ? "none" : "strict",
+  secure: adminCookiePolicy.secure,
+  sameSite: adminCookiePolicy.sameSite,
   path: "/",
   maxAge: 12 * 60 * 60 * 1000
 };

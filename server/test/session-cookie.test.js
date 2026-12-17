@@ -1,10 +1,13 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { sessionCookieOptions } from "../src/services/sessionService.js";
+import { env } from "../src/config/env.js";
 
-test("production guest cookies support credentialed cross-origin HTTPS requests", () => {
-  const previous = process.env.NODE_ENV;
-  process.env.NODE_ENV = "production";
+test("HTTPS frontend origins use secure cross-origin guest cookies", () => {
+  const previousNodeEnv = process.env.NODE_ENV;
+  const previousClientUrl = env.CLIENT_URL;
+  process.env.NODE_ENV = "development";
+  env.CLIENT_URL = "https://frontend.example";
 
   try {
     const options = sessionCookieOptions();
@@ -12,7 +15,8 @@ test("production guest cookies support credentialed cross-origin HTTPS requests"
     assert.equal(options.secure, true);
     assert.equal(options.httpOnly, true);
   } finally {
-    if (previous === undefined) delete process.env.NODE_ENV;
-    else process.env.NODE_ENV = previous;
+    if (previousNodeEnv === undefined) delete process.env.NODE_ENV;
+    else process.env.NODE_ENV = previousNodeEnv;
+    env.CLIENT_URL = previousClientUrl;
   }
 });

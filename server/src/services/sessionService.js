@@ -1,5 +1,6 @@
 import { createHash, randomBytes, randomUUID } from "node:crypto";
 import { Session } from "../models/Session.js";
+import { cookiePolicy } from "../utils/cookiePolicy.js";
 
 export const SESSION_COOKIE = "anon_session";
 export const SESSION_TTL_MS = 24 * 60 * 60 * 1000;
@@ -28,10 +29,11 @@ export async function findSessionByToken(token) {
 }
 
 export function sessionCookieOptions() {
+  const { secure, sameSite } = cookiePolicy("lax");
   return {
     httpOnly: true,
-    secure: process.env.NODE_ENV === "production",
-    sameSite: process.env.NODE_ENV === "production" ? "none" : "lax",
+    secure,
+    sameSite,
     path: "/",
     maxAge: SESSION_TTL_MS
   };
