@@ -22,7 +22,9 @@ npm run dev
 
 The client is at <http://localhost:5173>; the local API is at <http://localhost:4000>. Check <http://localhost:4000/health> for database connectivity. The local Vite API and Socket.IO proxies target `http://localhost:4000`, so start both processes with the root `npm run dev` command.
 
-On the first server startup, a super-admin account is created. Its email and one-time generated password are printed in the server terminal. Save the password; it is not shown again. Sign in at <http://localhost:5173/admin/login>.
+On the first server startup, a super-admin account is created using `ADMIN_EMAIL` (default `admin@gmail.com`). Its one-time generated password is printed in the server terminal. Save the password; it is not shown again. Sign in at <http://localhost:5173/admin/login>. An existing bootstrap account still named `admin@localhost` is migrated to the configured `ADMIN_EMAIL` if that address is available; its password is not changed.
+
+Admin password recovery uses a single-use link that expires after 15 minutes. To enable it, configure `SMTP_HOST`, `SMTP_PORT`, `SMTP_SECURE`, `SMTP_USER`, `SMTP_PASSWORD`, and `SMTP_FROM`. For Gmail, use an app password rather than your regular account password. Until SMTP is configured, the recovery form returns a clear configuration error.
 
 ## Vercel frontend
 
@@ -51,4 +53,4 @@ npm start
 
 This is a working single-server baseline, not a fully hardened high-scale production deployment. Socket presence, message buffers, and rate-limit counters are process-local; horizontal scaling needs a shared adapter/state store. Age checks are self-declared, not identity or age verification. Turnstile, MFA, advanced abuse detection, full legal policy pages, deployment proxy configuration, and load testing still need deployment-specific implementation and review.
 
-Set `NODE_ENV=production`, `CLIENT_URL` to the exact HTTPS frontend origin, a unique `SESSION_SECRET` (at least 32 characters), and `ADMIN_PASSWORD` before production startup. Never commit `.env`. Rotate database credentials if they have been shared.
+Set `NODE_ENV=production`, `CLIENT_URL` to the exact HTTPS frontend origin, a unique `SESSION_SECRET` (at least 32 characters), and a strong `ADMIN_PASSWORD` before production startup. Configure SMTP as above to enable password recovery. Never commit `.env`. Rotate database credentials if they have been shared.

@@ -1,11 +1,11 @@
 import { useEffect, useState } from "react";
-import { Link, useLocation, useNavigate } from "react-router-dom";
+import { Link, useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import { Activity, ArrowLeft, Ban, CircleAlert, KeyRound, LogOut, Mail, MessageCircle, RefreshCw, ShieldCheck, Users, X } from "lucide-react";
 import { api, getErrorMessage } from "../services/api.js";
 
 function AdminLogin() {
   const navigate = useNavigate();
-  const [email, setEmail] = useState("admin@localhost");
+  const [email, setEmail] = useState("admin@gmail.com");
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
@@ -31,7 +31,7 @@ function AdminLogin() {
         <span className="mt-8 grid h-12 w-12 place-items-center rounded-2xl bg-[#e6f7f8] text-[#009db8]"><ShieldCheck size={23} /></span>
         <p className="mt-6 text-xs font-bold uppercase tracking-[.2em] text-[#009db8]">Private area</p>
         <h1 className="mt-2 text-3xl font-semibold tracking-tight">Admin sign in</h1>
-        <p className="mt-2 text-sm leading-6 text-slate-500">Use the one-time credentials printed when the server first started.</p>
+        <p className="mt-2 text-sm leading-6 text-slate-500">Sign in with your admin account credentials.</p>
         {error && <p role="alert" className="mt-5 rounded-xl bg-rose-50 px-4 py-3 text-sm text-rose-700">{error}</p>}
         <label className="mt-6 block text-sm font-medium">Email
           <input type="email" autoComplete="username" required value={email} onChange={(event) => setEmail(event.target.value)} className="mt-2 w-full rounded-xl border border-slate-200 px-4 py-3 outline-none focus:border-[#00a9c8]" />
@@ -39,7 +39,111 @@ function AdminLogin() {
         <label className="mt-4 block text-sm font-medium">Password
           <input type="password" autoComplete="current-password" required value={password} onChange={(event) => setPassword(event.target.value)} className="mt-2 w-full rounded-xl border border-slate-200 px-4 py-3 outline-none focus:border-[#00a9c8]" />
         </label>
+        <div className="mt-3 text-right"><Link to="/admin/forgot-password" className="text-sm font-medium text-[#008aa3] hover:underline">Forgot password?</Link></div>
         <button disabled={loading} className="mt-6 w-full rounded-xl bg-[#0b2031] px-4 py-3.5 font-semibold text-white hover:bg-[#123b52] disabled:opacity-60">{loading ? "Signing in…" : "Sign in securely"}</button>
+      </form>
+    </main>
+  );
+}
+
+function AdminForgotPassword() {
+  const [email, setEmail] = useState("admin@gmail.com");
+  const [error, setError] = useState("");
+  const [sent, setSent] = useState(false);
+  const [loading, setLoading] = useState(false);
+
+  async function submit(event) {
+    event.preventDefault();
+    setError("");
+    setLoading(true);
+    try {
+      await api.post("/admin/auth/forgot-password", { email });
+      setSent(true);
+    } catch (requestError) {
+      setError(getErrorMessage(requestError));
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  return (
+    <main className="grid min-h-screen place-items-center bg-[#0b2031] px-4 py-10">
+      <form onSubmit={submit} className="w-full max-w-md rounded-3xl bg-white p-8 shadow-2xl">
+        <Link to="/admin/login" className="inline-flex items-center gap-2 text-sm text-slate-500 hover:text-slate-900"><ArrowLeft size={15} /> Back to sign in</Link>
+        <span className="mt-8 grid h-12 w-12 place-items-center rounded-2xl bg-[#e6f7f8] text-[#009db8]"><Mail size={21} /></span>
+        <p className="mt-6 text-xs font-bold uppercase tracking-[.2em] text-[#009db8]">Account recovery</p>
+        <h1 className="mt-2 text-3xl font-semibold tracking-tight">Reset your password</h1>
+        <p className="mt-2 text-sm leading-6 text-slate-500">We’ll email a single-use reset link to the admin account address. The link expires in 15 minutes.</p>
+        {error && <p role="alert" className="mt-5 rounded-xl bg-rose-50 px-4 py-3 text-sm text-rose-700">{error}</p>}
+        {sent ? (
+          <p role="status" className="mt-6 rounded-xl bg-emerald-50 px-4 py-3 text-sm leading-6 text-emerald-800">If an admin account exists for that email, a reset link has been sent. Check your inbox.</p>
+        ) : (
+          <>
+            <label className="mt-6 block text-sm font-medium">Admin email
+              <input type="email" autoComplete="email" required maxLength={254} value={email} onChange={(event) => setEmail(event.target.value)} className="mt-2 w-full rounded-xl border border-slate-200 px-4 py-3 outline-none focus:border-[#00a9c8]" />
+            </label>
+            <button disabled={loading} className="mt-6 w-full rounded-xl bg-[#0b2031] px-4 py-3.5 font-semibold text-white hover:bg-[#123b52] disabled:opacity-60">{loading ? "Sending link…" : "Email reset link"}</button>
+          </>
+        )}
+      </form>
+    </main>
+  );
+}
+
+function AdminResetPassword() {
+  const [searchParams] = useSearchParams();
+  const token = searchParams.get("token") || "";
+  const [password, setPassword] = useState("");
+  const [confirmation, setConfirmation] = useState("");
+  const [error, setError] = useState("");
+  const [message, setMessage] = useState("");
+  const [loading, setLoading] = useState(false);
+
+  async function submit(event) {
+    event.preventDefault();
+    setError("");
+    setMessage("");
+    if (password !== confirmation) {
+      setError("The passwords do not match.");
+      return;
+    }
+    setLoading(true);
+    try {
+      const response = await api.post("/admin/auth/reset-password", { token, newPassword: password });
+      setMessage(response.data.data.message);
+      setPassword("");
+      setConfirmation("");
+    } catch (resetError) {
+      setError(getErrorMessage(resetError));
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  return (
+    <main className="grid min-h-screen place-items-center bg-[#0b2031] px-4 py-10">
+      <form onSubmit={submit} className="w-full max-w-md rounded-3xl bg-white p-8 shadow-2xl">
+        <Link to="/admin/login" className="inline-flex items-center gap-2 text-sm text-slate-500 hover:text-slate-900"><ArrowLeft size={15} /> Back to sign in</Link>
+        <span className="mt-8 grid h-12 w-12 place-items-center rounded-2xl bg-[#e6f7f8] text-[#009db8]"><KeyRound size={21} /></span>
+        <p className="mt-6 text-xs font-bold uppercase tracking-[.2em] text-[#009db8]">Secure account</p>
+        <h1 className="mt-2 text-3xl font-semibold tracking-tight">Choose a new password</h1>
+        <p className="mt-2 text-sm leading-6 text-slate-500">Use at least 12 characters. Reset links can only be used once.</p>
+        {error && <p role="alert" className="mt-5 rounded-xl bg-rose-50 px-4 py-3 text-sm text-rose-700">{error}</p>}
+        {message && <p role="status" className="mt-5 rounded-xl bg-emerald-50 px-4 py-3 text-sm text-emerald-800">{message}</p>}
+        {!token ? (
+          <p className="mt-6 rounded-xl bg-amber-50 px-4 py-3 text-sm text-amber-800">This reset link is incomplete. Request a new one to continue.</p>
+        ) : !message && (
+          <>
+            <label className="mt-6 block text-sm font-medium">New password
+              <input type="password" autoComplete="new-password" minLength={12} maxLength={200} required value={password} onChange={(event) => setPassword(event.target.value)} className="mt-2 w-full rounded-xl border border-slate-200 px-4 py-3 outline-none focus:border-[#00a9c8]" />
+            </label>
+            <label className="mt-4 block text-sm font-medium">Confirm new password
+              <input type="password" autoComplete="new-password" minLength={12} maxLength={200} required value={confirmation} onChange={(event) => setConfirmation(event.target.value)} className="mt-2 w-full rounded-xl border border-slate-200 px-4 py-3 outline-none focus:border-[#00a9c8]" />
+            </label>
+            <button disabled={loading} className="mt-6 w-full rounded-xl bg-[#0b2031] px-4 py-3.5 font-semibold text-white hover:bg-[#123b52] disabled:opacity-60">{loading ? "Updating password…" : "Update password"}</button>
+          </>
+        )}
+        {message && <Link to="/admin/login" className="mt-6 block text-center text-sm font-semibold text-[#008aa3] hover:underline">Continue to sign in</Link>}
       </form>
     </main>
   );
@@ -179,5 +283,7 @@ function AdminDashboard() {
 export default function AdminPage() {
   const location = useLocation();
   if (location.pathname.endsWith("/login")) return <AdminLogin />;
+  if (location.pathname.endsWith("/forgot-password")) return <AdminForgotPassword />;
+  if (location.pathname.endsWith("/reset-password")) return <AdminResetPassword />;
   return <AdminDashboard />;
 }

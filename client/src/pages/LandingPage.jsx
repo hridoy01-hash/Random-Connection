@@ -1,8 +1,8 @@
 import { useState } from "react";
-import { Link } from "react-router-dom";
+import { useNavigate } from "react-router-dom";
 import {
   ArrowDown, ArrowRight, Check, ChevronDown, HeartHandshake, LockKeyhole,
-  MessageCircle, ShieldCheck, Sparkles, Users
+  MessageCircle, ShieldCheck, Sparkles, Users, X
 } from "lucide-react";
 
 const faqs = [
@@ -13,8 +13,19 @@ const faqs = [
 ];
 
 export default function LandingPage() {
+  const navigate = useNavigate();
   const [openFaq, setOpenFaq] = useState(0);
-  const [adult, setAdult] = useState(false);
+  const [eligibilityOpen, setEligibilityOpen] = useState(false);
+  const [adultConfirmed, setAdultConfirmed] = useState(false);
+  const [termsAccepted, setTermsAccepted] = useState(false);
+
+  function continueToChat(event) {
+    event.preventDefault();
+    if (!adultConfirmed || !termsAccepted) return;
+    sessionStorage.setItem("adult-confirmed", "true");
+    setEligibilityOpen(false);
+    navigate("/chat");
+  }
 
   return (
     <div className="min-h-screen overflow-hidden bg-[#f7fafc] text-slate-900">
@@ -30,9 +41,9 @@ export default function LandingPage() {
           <a href="#safety" className="hover:text-slate-950">Safety</a>
           <a href="#faq" className="hover:text-slate-950">FAQ</a>
         </nav>
-        <a href="#start" className="rounded-full bg-slate-900 px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-[#00a9c8]">
+        <button onClick={() => setEligibilityOpen(true)} className="rounded-full bg-slate-900 px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-[#00a9c8]">
           Start chatting <ArrowRight className="ml-1 inline" size={15} />
-        </a>
+        </button>
       </header>
 
       <main>
@@ -53,21 +64,13 @@ export default function LandingPage() {
             <p className="mt-7 max-w-xl text-lg leading-8 text-slate-600">
               Meet a stranger, share a thought, and see where a conversation goes. No profile, no account—just two people and a moment.
             </p>
-            <div id="start" className="mt-8 max-w-md rounded-2xl border border-slate-200 bg-white p-4 shadow-lg shadow-slate-900/[0.04]">
-              <label className="flex cursor-pointer items-start gap-3 text-sm leading-6 text-slate-600">
-                <input checked={adult} onChange={(event) => setAdult(event.target.checked)} type="checkbox" className="mt-1 accent-[#00a9c8]" />
-                <span>I confirm that I am 18 or older and agree to follow the <a href="#safety" className="font-semibold text-slate-900 underline underline-offset-2">safety guidelines</a>.</span>
-              </label>
-              <Link
-                to={adult ? "/chat" : "#start"}
-                onClick={(event) => {
-                  if (!adult) event.preventDefault();
-                  else sessionStorage.setItem("adult-confirmed", "true");
-                }}
-                className={`mt-4 flex w-full items-center justify-center gap-2 rounded-xl px-5 py-3.5 font-semibold text-white transition ${adult ? "bg-[#00a9c8] hover:bg-[#008da7]" : "cursor-not-allowed bg-slate-300"}`}
+            <div id="start" className="enter-up mt-8 max-w-md rounded-2xl border border-slate-200 bg-white p-4 shadow-lg shadow-slate-900/[0.04]">
+              <button
+                onClick={() => setEligibilityOpen(true)}
+                className="flex w-full items-center justify-center gap-2 rounded-xl bg-[#00a9c8] px-5 py-3.5 font-semibold text-white transition hover:-translate-y-0.5 hover:bg-[#008da7] hover:shadow-lg hover:shadow-cyan-900/15"
               >
                 Start a conversation <ArrowRight size={17} />
-              </Link>
+              </button>
               <p className="mt-3 text-center text-xs text-slate-400">No signup · No profile · Leave whenever you like</p>
             </div>
             <div className="mt-7 flex items-center gap-3 text-sm text-slate-500">
@@ -175,6 +178,29 @@ export default function LandingPage() {
           <div className="flex gap-5"><a href="#safety" className="hover:text-slate-900">Safety</a><a href="#faq" className="hover:text-slate-900">Privacy & FAQ</a><a href="/admin/login" className="hover:text-slate-900">Admin</a></div>
         </div>
       </footer>
+      {eligibilityOpen && <div className="modal-backdrop fixed inset-0 z-40 grid place-items-center overflow-y-auto p-4" onMouseDown={(event) => { if (event.target === event.currentTarget) setEligibilityOpen(false); }}>
+        <form onSubmit={continueToChat} className="modal-panel relative my-auto w-full max-w-lg rounded-[2rem] border border-white/70 bg-white p-6 shadow-2xl shadow-slate-950/25 sm:p-8" role="dialog" aria-modal="true" aria-labelledby="eligibility-title">
+          <button type="button" onClick={() => setEligibilityOpen(false)} aria-label="Close confirmation" className="absolute right-5 top-5 rounded-full p-2 text-slate-400 transition hover:bg-slate-100 hover:text-slate-700"><X size={18} /></button>
+          <div className="grid h-14 w-14 place-items-center rounded-2xl bg-[#e6f7f8] text-[#009db8]"><ShieldCheck size={26} /></div>
+          <p className="mt-6 text-xs font-bold uppercase tracking-[.2em] text-[#009db8]">A quick check-in</p>
+          <h2 id="eligibility-title" className="mt-2 text-3xl font-semibold tracking-tight">Before you meet someone new</h2>
+          <p className="mt-3 text-sm leading-6 text-slate-500">This space is for adults. Please confirm your age and agree to keep conversations respectful and safe.</p>
+          <div className="mt-6 space-y-3">
+            <label className="flex cursor-pointer items-start gap-3 rounded-2xl border border-slate-200 p-4 text-sm leading-6 text-slate-700 transition hover:border-[#8bdce5]">
+              <input autoFocus type="checkbox" checked={adultConfirmed} onChange={(event) => setAdultConfirmed(event.target.checked)} className="mt-1 accent-[#00a9c8]" />
+              <span>I confirm that I am <strong>18 years of age or older</strong>.</span>
+            </label>
+            <label className="flex cursor-pointer items-start gap-3 rounded-2xl border border-slate-200 p-4 text-sm leading-6 text-slate-700 transition hover:border-[#8bdce5]">
+              <input type="checkbox" checked={termsAccepted} onChange={(event) => setTermsAccepted(event.target.checked)} className="mt-1 accent-[#00a9c8]" />
+              <span>I agree to use the service respectfully, not share harmful or illegal content, and follow the <a href="#safety" onClick={() => setEligibilityOpen(false)} className="font-semibold text-[#008da7] underline underline-offset-2">safety guidelines</a>.</span>
+            </label>
+          </div>
+          <button type="submit" disabled={!adultConfirmed || !termsAccepted} className="mt-6 flex w-full items-center justify-center gap-2 rounded-xl bg-[#0b2031] px-5 py-3.5 font-semibold text-white transition hover:bg-[#123b52] disabled:cursor-not-allowed disabled:bg-slate-300">
+            Continue to chat <ArrowRight size={17} />
+          </button>
+          <p className="mt-4 text-center text-xs text-slate-400">Your confirmation is stored only in this browser session.</p>
+        </form>
+      </div>}
       <a href="#how" aria-label="Scroll to how it works" className="sr-only"><ArrowDown /></a>
     </div>
   );

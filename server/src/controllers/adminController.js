@@ -1,4 +1,4 @@
-import { randomBytes } from "node:crypto";
+import { createHash, randomBytes } from "node:crypto";
 import bcrypt from "bcryptjs";
 import { Admin } from "../models/Admin.js";
 import { AuditLog } from "../models/AuditLog.js";
@@ -8,6 +8,7 @@ import { Room } from "../models/Room.js";
 import { Session } from "../models/Session.js";
 import { env } from "../config/env.js";
 import { signAdminSession } from "../services/adminSession.js";
+import { sendAdminPasswordResetEmail } from "../services/emailService.js";
 import { endActiveRoom } from "../services/matchingService.js";
 import { cookiePolicy } from "../utils/cookiePolicy.js";
 
@@ -34,6 +35,15 @@ function setAdminSessionCookies(admin, res) {
 }
 
 export async function bootstrapAdmin() {
+  const legacyAdmin = await Admin.findOne({ email: "admin@localhost" });
+  if (legacyAdmin && legacyAdmin.email !== env.ADMIN_EMAIL) {
+    const emailInUse = await Admin.exists({ email: env.ADMIN_EMAIL, _id: { $ne: legacyAdmin.id } });
+    if (!emailInUse) {
+      legacyAdmin.email = env.ADMIN_EMAIL;
+      await legacyAdmin.save();
+      await AuditLog.create({ adminId: legacyAdmin.id, action: "admin.bootstrap_email_updated" });
+    }
+  }
   if (await Admin.exists({})) return;
 
   const password = process.env.ADMIN_PASSWORD || randomBytes(18).toString("base64url");
@@ -64,6 +74,75 @@ export async function loginAdmin(req, res) {
     success: true,
     data: { admin: { id: admin.id, email: admin.email, role: admin.role } }
   });
+}
+
+export async function requestAdminPasswordReset(req, res) {
+  const genericResponse = {
+    success: true,
+    data: { message: "If an admin account exists for that email, a reset link has been sent." }
+  };
+  if (!env.SMTP_HOST || !env.SMTP_USER || !env.SMTP_PASSWORD || !env.SMTP_FROM) {
+    return res.status(503).json({
+      success: false,
+      error: { code: "EMAIL_NOT_CONFIGURED", message: "Password reset email is not configured. Contact the site administrator." }
+    });
+  }
+
+  const admin = await Admin.findOne({ email: req.body.email.toLowerCase(), status: "active" });
+  if (!admin) return res.status(202).json(genericResponse);
+
+  const token = randomBytes(32).toString("base64url");
+  const tokenHash = createHash("sha256").update(token).digest("hex");
+  admin.passwordResetTokenHash = tokenHash;
+  admin.passwordResetExpiresAt = new Date(Date.now() + 15 * 60_000);
+  await admin.save();
+
+  const resetUrl = new URL("/admin/reset-password", env.CLIENT_URL);
+  resetUrl.searchParams.set("token", token);
+  try {
+    await sendAdminPasswordResetEmail(admin.email, resetUrl.toString());
+  } catch (error) {
+    await Admin.updateOne(
+      { _id: admin.id, passwordResetTokenHash: tokenHash },
+      { $unset: { passwordResetTokenHash: 1, passwordResetExpiresAt: 1 } }
+    );
+    console.error("Could not send admin password reset email:", error.message);
+    return res.status(503).json({
+      success: false,
+      error: { code: "EMAIL_DELIVERY_FAILED", message: "Could not send the reset email. Try again later." }
+    });
+  }
+
+  return res.status(202).json(genericResponse);
+}
+
+export async function resetAdminPassword(req, res) {
+  const tokenHash = createHash("sha256").update(req.body.token).digest("hex");
+  const admin = await Admin.findOne({
+    status: "active",
+    passwordResetTokenHash: tokenHash,
+    passwordResetExpiresAt: { $gt: new Date() }
+  }).select("+passwordHash +passwordResetTokenHash +passwordResetExpiresAt");
+  if (!admin) {
+    return res.status(400).json({
+      success: false,
+      error: { code: "RESET_LINK_INVALID", message: "This reset link is invalid or has expired. Request a new one." }
+    });
+  }
+  if (await bcrypt.compare(req.body.newPassword, admin.passwordHash)) {
+    return res.status(400).json({
+      success: false,
+      error: { code: "PASSWORD_UNCHANGED", message: "Choose a password different from your current one." }
+    });
+  }
+
+  admin.passwordHash = await bcrypt.hash(req.body.newPassword, 12);
+  admin.sessionVersion = (admin.sessionVersion ?? 0) + 1;
+  admin.passwordResetTokenHash = null;
+  admin.passwordResetExpiresAt = null;
+  await admin.save();
+  await AuditLog.create({ adminId: admin.id, action: "admin.password_reset" });
+  return res.json({ success: true, data: { message: "Password updated. Sign in with your new password." } });
 }
 
 export async function logoutAdmin(req, res) {

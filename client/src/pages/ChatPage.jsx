@@ -283,7 +283,7 @@ export default function ChatPage() {
               <div className="mt-auto space-y-4">
                 <div className="mx-auto mb-6 flex w-fit items-center gap-2 rounded-full bg-white px-3 py-1.5 text-[11px] text-slate-400 shadow-sm"><LockKeyhole size={12} /> Conversation is private</div>
                 {store.messages.map((message) => (
-                  <div key={message.id} className={`flex ${message.isOwn ? "justify-end" : "justify-start"}`}>
+                  <div key={message.id} className={`message-enter flex ${message.isOwn ? "justify-end" : "justify-start"}`}>
                     <div className={`max-w-[82%] sm:max-w-[70%] ${message.isOwn ? "rounded-2xl rounded-br-md bg-[#073b4c] text-white" : "rounded-2xl rounded-bl-md bg-white text-slate-700 shadow-sm ring-1 ring-slate-100"} px-4 py-3`}>
                       <p className="whitespace-pre-wrap break-words text-sm leading-6">{message.content}</p>
                       <p className={`mt-1 text-right text-[10px] ${message.isOwn ? "text-white/55" : "text-slate-400"}`}>{formatTime(message.sentAt)}</p>

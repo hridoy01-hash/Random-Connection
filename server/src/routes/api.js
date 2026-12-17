@@ -16,6 +16,8 @@ import {
   loginAdmin,
   listAuditLogs,
   logoutAdmin,
+  requestAdminPasswordReset,
+  resetAdminPassword,
   revokeBan,
   reviewReport,
   updateAdminProfile
@@ -24,11 +26,18 @@ import { requireAdmin } from "../middlewares/requireAdmin.js";
 import { requireRole } from "../middlewares/requireRole.js";
 import { requireSameOrigin } from "../middlewares/requireSameOrigin.js";
 import { requireSession } from "../middlewares/requireSession.js";
+import { forgotPasswordSchema, resetPasswordSchema } from "../validators/adminPasswordReset.js";
 
 const router = Router();
 const loginRateLimit = rateLimit({
   windowMs: 15 * 60_000,
   limit: 10,
+  standardHeaders: "draft-8",
+  legacyHeaders: false
+});
+const passwordResetRateLimit = rateLimit({
+  windowMs: 15 * 60_000,
+  limit: 5,
   standardHeaders: "draft-8",
   legacyHeaders: false
 });
@@ -111,6 +120,38 @@ router.post("/admin/auth/login", requireSameOrigin, loginRateLimit, async (req, 
   req.body = input.data;
   try {
     await loginAdmin(req, res);
+  } catch (error) {
+    next(error);
+  }
+});
+
+router.post("/admin/auth/forgot-password", requireSameOrigin, passwordResetRateLimit, async (req, res, next) => {
+  const input = forgotPasswordSchema.safeParse(req.body);
+  if (!input.success) {
+    return res.status(400).json({
+      success: false,
+      error: { code: "INVALID_EMAIL", message: "Enter a valid email address." }
+    });
+  }
+  req.body = { email: input.data.email.toLowerCase() };
+  try {
+    await requestAdminPasswordReset(req, res);
+  } catch (error) {
+    next(error);
+  }
+});
+
+router.post("/admin/auth/reset-password", requireSameOrigin, passwordResetRateLimit, async (req, res, next) => {
+  const input = resetPasswordSchema.safeParse(req.body);
+  if (!input.success) {
+    return res.status(400).json({
+      success: false,
+      error: { code: "INVALID_RESET", message: "Provide a valid reset link and a password of at least 12 characters." }
+    });
+  }
+  req.body = input.data;
+  try {
+    await resetAdminPassword(req, res);
   } catch (error) {
     next(error);
   }
