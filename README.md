@@ -26,14 +26,9 @@ On the first server startup, a super-admin account is created. Its email and one
 
 ## Vercel frontend
 
-Import the repository into Vercel and set the project **Root Directory** to `client`. The included `client/vercel.json` sets the install command to `npm install`, the build command to `npm run build`, and the output directory to `dist`. Do not use `npm install --prefix=..`.
+Import the repository into Vercel and set the project **Root Directory** to `client`. The included `client/vercel.json` sets the install command to `npm install`, the build command to `npm run build`, and the output directory to `dist`. Do not use `npm install --prefix=..`. The checked-in `client/.env.production` points the frontend at the current Render API; update it if the backend hostname changes.
 
-The API server must be deployed separately. Set these Vercel environment variables to your deployed server:
-
-- `VITE_API_URL`: API base URL, ending in `/api/v1` (for example `https://api.example.com/api/v1`)
-- `VITE_SOCKET_URL`: Socket.IO server origin (for example `https://api.example.com`)
-
-On the server, set `CLIENT_URL` to the exact Vercel site origin and configure HTTPS and CORS. Production cookies use `SameSite=None; Secure` for the separate frontend/API origins; browsers may restrict third-party cookies, so custom frontend/API subdomains on the same site are recommended.
+On the server, set `CLIENT_URL` to the Vercel site origin (for example `https://your-site.vercel.app`, without a trailing slash) and configure HTTPS and CORS. The server normalizes a trailing slash automatically. Production cookies use `SameSite=None; Secure` for the separate frontend/API origins; browsers may restrict third-party cookies, so custom frontend/API subdomains on the same site are recommended.
 
 ## Useful commands
 
