@@ -46,6 +46,7 @@ export default function ChatPage() {
   useEffect(() => {
     let active = true;
     let socket;
+    let autoStartMatching = false;
 
     async function connect() {
       if (sessionStorage.getItem("adult-confirmed") !== "true") {
@@ -68,11 +69,14 @@ export default function ChatPage() {
         if (!active) return;
 
         const statusResponse = await api.get("/matching/status");
+        if (!active) return;
         const matchStatus = statusResponse.data?.data?.status;
         if (!["available", "waiting", "active", "banned"].includes(matchStatus)) {
           throw new Error("The API returned an unexpected matching status. Set VITE_API_URL to your backend URL ending in /api/v1.");
         }
         const shouldResume = ["active", "waiting"].includes(matchStatus);
+        autoStartMatching = sessionStorage.getItem("start-chat-search") === "true" && matchStatus === "available";
+        sessionStorage.removeItem("start-chat-search");
         store.set({ sessionId: session.sessionId });
 
         socket = io(import.meta.env.VITE_SOCKET_URL || undefined, {
@@ -92,6 +96,16 @@ export default function ChatPage() {
           } else if (matchStatus === "banned") {
             setStatus("error");
             setError("This guest session is restricted from chatting.");
+          } else if (autoStartMatching) {
+            autoStartMatching = false;
+            setStatus("matching");
+            store.set({ matching: true });
+            socket.emit("matching:start", {}, (response) => {
+              if (!active || response?.success) return;
+              setError(response?.error?.message || "Could not start matching");
+              setStatus("idle");
+              store.set({ matching: false });
+            });
           }
         });
         socket.on("disconnect", () => {

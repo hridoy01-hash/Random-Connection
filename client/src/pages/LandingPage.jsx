@@ -16,13 +16,13 @@ export default function LandingPage() {
   const navigate = useNavigate();
   const [openFaq, setOpenFaq] = useState(0);
   const [eligibilityOpen, setEligibilityOpen] = useState(false);
-  const [adultConfirmed, setAdultConfirmed] = useState(false);
-  const [termsAccepted, setTermsAccepted] = useState(false);
+  const [eligibilityConfirmed, setEligibilityConfirmed] = useState(false);
 
   function continueToChat(event) {
     event.preventDefault();
-    if (!adultConfirmed || !termsAccepted) return;
+    if (!eligibilityConfirmed) return;
     sessionStorage.setItem("adult-confirmed", "true");
+    sessionStorage.setItem("start-chat-search", "true");
     setEligibilityOpen(false);
     navigate("/chat");
   }
@@ -184,19 +184,15 @@ export default function LandingPage() {
           <div className="grid h-14 w-14 place-items-center rounded-2xl bg-[#e6f7f8] text-[#009db8]"><ShieldCheck size={26} /></div>
           <p className="mt-6 text-xs font-bold uppercase tracking-[.2em] text-[#009db8]">A quick check-in</p>
           <h2 id="eligibility-title" className="mt-2 text-3xl font-semibold tracking-tight">Before you meet someone new</h2>
-          <p className="mt-3 text-sm leading-6 text-slate-500">This space is for adults. Please confirm your age and agree to keep conversations respectful and safe.</p>
-          <div className="mt-6 space-y-3">
+          <p className="mt-3 text-sm leading-6 text-slate-500">This space is for adults. Confirm your age and agree to follow the safety guidelines before continuing.</p>
+          <div className="mt-6">
             <label className="flex cursor-pointer items-start gap-3 rounded-2xl border border-slate-200 p-4 text-sm leading-6 text-slate-700 transition hover:border-[#8bdce5]">
-              <input autoFocus type="checkbox" checked={adultConfirmed} onChange={(event) => setAdultConfirmed(event.target.checked)} className="mt-1 accent-[#00a9c8]" />
-              <span>I confirm that I am <strong>18 years of age or older</strong>.</span>
-            </label>
-            <label className="flex cursor-pointer items-start gap-3 rounded-2xl border border-slate-200 p-4 text-sm leading-6 text-slate-700 transition hover:border-[#8bdce5]">
-              <input type="checkbox" checked={termsAccepted} onChange={(event) => setTermsAccepted(event.target.checked)} className="mt-1 accent-[#00a9c8]" />
-              <span>I agree to use the service respectfully, not share harmful or illegal content, and follow the <a href="#safety" onClick={() => setEligibilityOpen(false)} className="font-semibold text-[#008da7] underline underline-offset-2">safety guidelines</a>.</span>
+              <input autoFocus type="checkbox" checked={eligibilityConfirmed} onChange={(event) => setEligibilityConfirmed(event.target.checked)} className="mt-1 accent-[#00a9c8]" />
+              <span>I confirm that I am <strong>18 years of age or older</strong> and agree to use the service respectfully and follow its safety guidelines.</span>
             </label>
           </div>
-          <button type="submit" disabled={!adultConfirmed || !termsAccepted} className="mt-6 flex w-full items-center justify-center gap-2 rounded-xl bg-[#0b2031] px-5 py-3.5 font-semibold text-white transition hover:bg-[#123b52] disabled:cursor-not-allowed disabled:bg-slate-300">
-            Continue to chat <ArrowRight size={17} />
+          <button type="submit" disabled={!eligibilityConfirmed} className="mt-6 flex w-full items-center justify-center gap-2 rounded-xl bg-[#0b2031] px-5 py-3.5 font-semibold text-white transition hover:bg-[#123b52] disabled:cursor-not-allowed disabled:bg-slate-300">
+            Start chatting <ArrowRight size={17} />
           </button>
           <p className="mt-4 text-center text-xs text-slate-400">Your confirmation is stored only in this browser session.</p>
         </form>
