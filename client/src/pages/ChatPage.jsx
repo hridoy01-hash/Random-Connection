@@ -66,7 +66,11 @@ export default function ChatPage() {
         const shouldResume = ["active", "waiting"].includes(statusResponse.data.status);
         store.set({ sessionId: session.sessionId });
 
-        socket = io({ withCredentials: true, reconnection: true, reconnectionAttempts: 8 });
+        socket = io(import.meta.env.VITE_SOCKET_URL || undefined, {
+          withCredentials: true,
+          reconnection: true,
+          reconnectionAttempts: 8
+        });
         store.set({ socket });
         socket.on("connect", () => {
           if (!active) return;

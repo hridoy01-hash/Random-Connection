@@ -24,6 +24,17 @@ The client is at <http://localhost:5173>; the API is at <http://localhost:4000>.
 
 On the first server startup, a super-admin account is created. Its email and one-time generated password are printed in the server terminal. Save the password; it is not shown again. Sign in at <http://localhost:5173/admin/login>.
 
+## Vercel frontend
+
+Import the repository into Vercel and set the project **Root Directory** to `client`. The included `client/vercel.json` sets the install command to `npm install`, the build command to `npm run build`, and the output directory to `dist`. Do not use `npm install --prefix=..`.
+
+The API server must be deployed separately. Set these Vercel environment variables to your deployed server:
+
+- `VITE_API_URL`: API base URL, ending in `/api/v1` (for example `https://api.example.com/api/v1`)
+- `VITE_SOCKET_URL`: Socket.IO server origin (for example `https://api.example.com`)
+
+On the server, set `CLIENT_URL` to the exact Vercel site origin and configure HTTPS, CORS, and secure cookies.
+
 ## Useful commands
 
 ```bash
