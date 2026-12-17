@@ -33,7 +33,7 @@ The API server must be deployed separately. Set these Vercel environment variabl
 - `VITE_API_URL`: API base URL, ending in `/api/v1` (for example `https://api.example.com/api/v1`)
 - `VITE_SOCKET_URL`: Socket.IO server origin (for example `https://api.example.com`)
 
-On the server, set `CLIENT_URL` to the exact Vercel site origin and configure HTTPS, CORS, and secure cookies.
+On the server, set `CLIENT_URL` to the exact Vercel site origin and configure HTTPS and CORS. Production cookies use `SameSite=None; Secure` for the separate frontend/API origins; browsers may restrict third-party cookies, so custom frontend/API subdomains on the same site are recommended.
 
 ## Useful commands
 

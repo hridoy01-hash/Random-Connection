@@ -13,7 +13,7 @@ import { endActiveRoom } from "../services/matchingService.js";
 const ADMIN_COOKIE_OPTIONS = {
   httpOnly: true,
   secure: process.env.NODE_ENV === "production",
-  sameSite: "strict",
+  sameSite: process.env.NODE_ENV === "production" ? "none" : "strict",
   path: "/",
   maxAge: 12 * 60 * 60 * 1000
 };
