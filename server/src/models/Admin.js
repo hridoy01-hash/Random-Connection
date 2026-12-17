@@ -1,0 +1,11 @@
+import mongoose from "mongoose";
+
+const adminSchema = new mongoose.Schema({
+  email: { type: String, required: true, unique: true, lowercase: true, trim: true },
+  passwordHash: { type: String, required: true, select: false },
+  role: { type: String, enum: ["super-admin", "admin", "moderator"], default: "super-admin" },
+  status: { type: String, enum: ["active", "disabled"], default: "active" },
+  lastLoginAt: { type: Date, default: null }
+}, { timestamps: true, versionKey: false });
+
+export const Admin = mongoose.model("Admin", adminSchema);
