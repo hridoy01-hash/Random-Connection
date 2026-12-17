@@ -55,15 +55,24 @@ export default function ChatPage() {
       try {
         let session;
         try {
-          ({ data: { data: session } } = await api.get("/sessions/me"));
+          const response = await api.get("/sessions/me");
+          session = response.data?.data;
         } catch (sessionError) {
           if (sessionError.response?.status !== 401) throw sessionError;
-          ({ data: { data: session } } = await api.post("/sessions/guest", { adultConfirmed: true }));
+          const response = await api.post("/sessions/guest", { adultConfirmed: true });
+          session = response.data?.data;
+        }
+        if (!session?.sessionId) {
+          throw new Error("The API returned an unexpected session response. Check the VITE_API_URL setting.");
         }
         if (!active) return;
 
-        const { data: statusResponse } = await api.get("/matching/status");
-        const shouldResume = ["active", "waiting"].includes(statusResponse.data.status);
+        const statusResponse = await api.get("/matching/status");
+        const matchStatus = statusResponse.data?.data?.status;
+        if (!["available", "waiting", "active", "banned"].includes(matchStatus)) {
+          throw new Error("The API returned an unexpected matching status. Set VITE_API_URL to your backend URL ending in /api/v1.");
+        }
+        const shouldResume = ["active", "waiting"].includes(matchStatus);
         store.set({ sessionId: session.sessionId });
 
         socket = io(import.meta.env.VITE_SOCKET_URL || undefined, {
@@ -77,9 +86,12 @@ export default function ChatPage() {
           setStatus("idle");
           store.set({ connection: "connected" });
           if (shouldResume) {
-            setStatus(statusResponse.data.status === "active" ? "matching" : "matching");
+            setStatus("matching");
             store.set({ matching: true });
             socket.emit("matching:start");
+          } else if (matchStatus === "banned") {
+            setStatus("error");
+            setError("This guest session is restricted from chatting.");
           }
         });
         socket.on("disconnect", () => {

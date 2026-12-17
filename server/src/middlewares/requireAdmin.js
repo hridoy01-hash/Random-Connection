@@ -15,14 +15,13 @@ export async function requireAdmin(req, res, next) {
   if (!nonce || !Number.isFinite(expiresAt) || expiresAt <= Date.now()) {
     return res.status(401).json({ success: false, error: { code: "ADMIN_AUTH_INVALID", message: "Admin session has expired" } });
   }
-  const expected = signAdminSession(adminId, nonce, expiresAt, env.SESSION_SECRET);
-  if (!verifyAdminSignature(expected, signature)) {
-    return res.status(401).json({ success: false, error: { code: "ADMIN_AUTH_INVALID", message: "Admin session is invalid" } });
-  }
-
   try {
-    const admin = await Admin.findOne({ _id: adminId, status: "active" }).select("_id email role");
+    const admin = await Admin.findOne({ _id: adminId, status: "active" }).select("_id email role sessionVersion");
     if (!admin) {
+      return res.status(401).json({ success: false, error: { code: "ADMIN_AUTH_INVALID", message: "Admin session is invalid" } });
+    }
+    const expected = signAdminSession(adminId, nonce, expiresAt, env.SESSION_SECRET, admin.sessionVersion);
+    if (!verifyAdminSignature(expected, signature)) {
       return res.status(401).json({ success: false, error: { code: "ADMIN_AUTH_INVALID", message: "Admin session is invalid" } });
     }
     req.admin = admin;

@@ -18,6 +18,19 @@ const ADMIN_COOKIE_OPTIONS = {
   maxAge: 12 * 60 * 60 * 1000
 };
 
+function setAdminSessionCookies(admin, res) {
+  const token = randomBytes(32).toString("base64url");
+  const expiresAt = Date.now() + ADMIN_COOKIE_OPTIONS.maxAge;
+  const signature = signAdminSession(admin.id, token, expiresAt, env.SESSION_SECRET, admin.sessionVersion ?? 0);
+  for (const [name, value] of [
+    ["admin_id", admin.id],
+    ["admin_session", `${expiresAt}.${token}`],
+    ["admin_signature", signature]
+  ]) {
+    res.cookie(name, value, ADMIN_COOKIE_OPTIONS);
+  }
+}
+
 export async function bootstrapAdmin() {
   if (await Admin.exists({})) return;
 
@@ -40,16 +53,7 @@ export async function loginAdmin(req, res) {
     return res.status(401).json({ success: false, error: { code: "INVALID_CREDENTIALS", message: "Email or password is incorrect" } });
   }
 
-  const token = randomBytes(32).toString("base64url");
-  const expiresAt = Date.now() + ADMIN_COOKIE_OPTIONS.maxAge;
-  const signature = signAdminSession(admin.id, token, expiresAt, env.SESSION_SECRET);
-  for (const [name, value] of [
-    ["admin_id", admin.id],
-    ["admin_session", `${expiresAt}.${token}`],
-    ["admin_signature", signature]
-  ]) {
-    res.cookie(name, value, ADMIN_COOKIE_OPTIONS);
-  }
+  setAdminSessionCookies(admin, res);
   admin.lastLoginAt = new Date();
   await admin.save();
   await AuditLog.create({ adminId: admin.id, action: "admin.login" });
@@ -69,6 +73,73 @@ export async function logoutAdmin(req, res) {
 
 export async function getAdmin(req, res) {
   res.json({ success: true, data: { admin: req.admin } });
+}
+
+export async function updateAdminProfile(req, res) {
+  const { currentPassword, newEmail, newPassword } = req.body;
+  const admin = await Admin.findById(req.admin.id).select("+passwordHash");
+  if (!admin || !(await bcrypt.compare(currentPassword, admin.passwordHash))) {
+    return res.status(401).json({
+      success: false,
+      error: { code: "CURRENT_PASSWORD_INVALID", message: "Current password is incorrect" }
+    });
+  }
+
+  const normalizedEmail = newEmail?.trim().toLowerCase();
+  if (normalizedEmail && normalizedEmail !== admin.email) {
+    const existing = await Admin.exists({ email: normalizedEmail, _id: { $ne: admin.id } });
+    if (existing) {
+      return res.status(409).json({
+        success: false,
+        error: { code: "EMAIL_IN_USE", message: "That email address is already in use" }
+      });
+    }
+    admin.email = normalizedEmail;
+  }
+
+  let passwordChanged = false;
+  if (newPassword) {
+    if (await bcrypt.compare(newPassword, admin.passwordHash)) {
+      return res.status(400).json({
+        success: false,
+        error: { code: "PASSWORD_UNCHANGED", message: "Choose a password different from your current one" }
+      });
+    }
+    admin.passwordHash = await bcrypt.hash(newPassword, 12);
+    passwordChanged = true;
+  }
+
+  const emailChanged = normalizedEmail !== undefined && normalizedEmail !== req.admin.email;
+  if (!emailChanged && !passwordChanged) {
+    return res.status(400).json({
+      success: false,
+      error: { code: "NO_PROFILE_CHANGE", message: "Enter a new email address or password" }
+    });
+  }
+
+  admin.sessionVersion = (admin.sessionVersion ?? 0) + 1;
+  try {
+    await admin.save();
+  } catch (error) {
+    if (error.code === 11000) {
+      return res.status(409).json({
+        success: false,
+        error: { code: "EMAIL_IN_USE", message: "That email address is already in use" }
+      });
+    }
+    throw error;
+  }
+
+  setAdminSessionCookies(admin, res);
+  await AuditLog.create({
+    adminId: admin.id,
+    action: "admin.profile_updated",
+    details: { emailChanged, passwordChanged }
+  });
+  return res.json({
+    success: true,
+    data: { admin: { id: admin.id, email: admin.email, role: admin.role } }
+  });
 }
 
 export async function dashboard(req, res) {

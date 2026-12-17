@@ -17,7 +17,8 @@ import {
   listAuditLogs,
   logoutAdmin,
   revokeBan,
-  reviewReport
+  reviewReport,
+  updateAdminProfile
 } from "../controllers/adminController.js";
 import { requireAdmin } from "../middlewares/requireAdmin.js";
 import { requireRole } from "../middlewares/requireRole.js";
@@ -38,6 +39,13 @@ const loginSchema = z.object({
 const reportReviewSchema = z.object({
   status: z.enum(["reviewed", "dismissed"]),
   moderatorNote: z.string().trim().max(500).default("")
+});
+const adminProfileSchema = z.object({
+  currentPassword: z.string().min(1).max(200),
+  newEmail: z.string().trim().email().max(254).optional(),
+  newPassword: z.string().min(12).max(200).optional()
+}).strict().refine((value) => value.newEmail !== undefined || value.newPassword !== undefined, {
+  message: "Provide a new email address or password"
 });
 const banSchema = z.object({
   sessionReference: z.string().uuid(),
@@ -110,6 +118,21 @@ router.post("/admin/auth/login", requireSameOrigin, loginRateLimit, async (req, 
 
 router.post("/admin/auth/logout", requireSameOrigin, logoutAdmin);
 router.get("/admin/auth/me", requireAdmin, getAdmin);
+router.patch("/admin/auth/profile", requireAdmin, requireSameOrigin, async (req, res, next) => {
+  const body = adminProfileSchema.safeParse(req.body);
+  if (!body.success) {
+    return res.status(400).json({
+      success: false,
+      error: { code: "INVALID_PROFILE_UPDATE", message: "Enter your current password and a valid new email or password" }
+    });
+  }
+  req.body = body.data;
+  try {
+    await updateAdminProfile(req, res);
+  } catch (error) {
+    next(error);
+  }
+});
 router.get("/admin/dashboard", requireAdmin, dashboard);
 router.get("/admin/rooms/active", requireAdmin, activeRooms);
 router.get("/admin/reports", requireAdmin, listReports);

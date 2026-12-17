@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
-import { Activity, ArrowLeft, Ban, CircleAlert, LogOut, MessageCircle, RefreshCw, ShieldCheck, Users } from "lucide-react";
+import { Activity, ArrowLeft, Ban, CircleAlert, KeyRound, LogOut, Mail, MessageCircle, RefreshCw, ShieldCheck, Users, X } from "lucide-react";
 import { api, getErrorMessage } from "../services/api.js";
 
 function AdminLogin() {
@@ -49,19 +49,26 @@ function AdminDashboard() {
   const navigate = useNavigate();
   const [dashboard, setDashboard] = useState(null);
   const [reports, setReports] = useState([]);
+  const [admin, setAdmin] = useState(null);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
+  const [profileOpen, setProfileOpen] = useState(false);
+  const [profile, setProfile] = useState({ currentPassword: "", newEmail: "", newPassword: "" });
+  const [profileMessage, setProfileMessage] = useState("");
+  const [profileError, setProfileError] = useState("");
 
   async function loadData() {
     setBusy(true);
     setError("");
     try {
-      const [dashboardResponse, reportsResponse] = await Promise.all([
+      const [dashboardResponse, reportsResponse, adminResponse] = await Promise.all([
         api.get("/admin/dashboard"),
-        api.get("/admin/reports?limit=20")
+        api.get("/admin/reports?limit=20"),
+        api.get("/admin/auth/me")
       ]);
       setDashboard(dashboardResponse.data.data);
       setReports(reportsResponse.data.data.reports);
+      setAdmin(adminResponse.data.data.admin);
     } catch (loadError) {
       if (loadError.response?.status === 401) navigate("/admin/login", { replace: true });
       else setError(getErrorMessage(loadError));
@@ -86,6 +93,25 @@ function AdminDashboard() {
     navigate("/admin/login", { replace: true });
   }
 
+  async function updateProfile(event) {
+    event.preventDefault();
+    setProfileError("");
+    setProfileMessage("");
+    const changes = {
+      currentPassword: profile.currentPassword,
+      ...(profile.newEmail.trim() ? { newEmail: profile.newEmail.trim() } : {}),
+      ...(profile.newPassword ? { newPassword: profile.newPassword } : {})
+    };
+    try {
+      const response = await api.patch("/admin/auth/profile", changes);
+      setAdmin(response.data.data.admin);
+      setProfile({ currentPassword: "", newEmail: "", newPassword: "" });
+      setProfileMessage("Account updated. Other admin sessions were signed out.");
+    } catch (updateError) {
+      setProfileError(getErrorMessage(updateError));
+    }
+  }
+
   const metricCards = dashboard ? [
     ["Online sessions", dashboard.metrics.onlineUsers, Users],
     ["Waiting to match", dashboard.metrics.waitingUsers, Activity],
@@ -99,7 +125,7 @@ function AdminDashboard() {
     <main className="min-h-screen bg-[#f4f7f8] text-slate-900">
       <header className="flex items-center justify-between border-b border-slate-200 bg-white px-5 py-4 sm:px-8">
         <div className="flex items-center gap-3"><span className="grid h-10 w-10 place-items-center rounded-xl bg-[#0b2031] text-[#50d6e8]"><ShieldCheck size={19} /></span><div><h1 className="font-semibold">Safety dashboard</h1><p className="text-xs text-slate-400">Moderator workspace</p></div></div>
-        <div className="flex items-center gap-2"><button onClick={loadData} disabled={busy} className="rounded-xl border border-slate-200 p-2.5 text-slate-500 hover:bg-slate-50" title="Refresh"><RefreshCw size={17} className={busy ? "animate-spin" : ""} /></button><button onClick={logout} className="flex items-center gap-2 rounded-xl border border-slate-200 px-3 py-2.5 text-sm font-medium text-slate-600 hover:bg-slate-50"><LogOut size={16} /><span className="hidden sm:inline">Sign out</span></button></div>
+        <div className="flex items-center gap-2"><button onClick={loadData} disabled={busy} className="rounded-xl border border-slate-200 p-2.5 text-slate-500 hover:bg-slate-50" title="Refresh"><RefreshCw size={17} className={busy ? "animate-spin" : ""} /></button><button onClick={() => { setProfileOpen(true); setProfileError(""); setProfileMessage(""); }} className="flex items-center gap-2 rounded-xl border border-slate-200 px-3 py-2.5 text-sm font-medium text-slate-600 hover:bg-slate-50"><KeyRound size={16} /><span className="hidden sm:inline">Account</span></button><button onClick={logout} className="flex items-center gap-2 rounded-xl border border-slate-200 px-3 py-2.5 text-sm font-medium text-slate-600 hover:bg-slate-50"><LogOut size={16} /><span className="hidden sm:inline">Sign out</span></button></div>
       </header>
       <div className="mx-auto max-w-7xl px-5 py-8 sm:px-8">
         <div><p className="text-xs font-bold uppercase tracking-[.2em] text-[#009db8]">Overview</p><h2 className="mt-2 text-3xl font-semibold tracking-tight">Welcome back</h2><p className="mt-2 text-sm text-slate-500">Current service status and conversations needing attention.</p></div>
@@ -125,6 +151,27 @@ function AdminDashboard() {
         </section>
         <p className="mt-5 text-xs leading-5 text-slate-400">This initial dashboard provides session/room counts and report review. Use moderation decisions carefully; reports alone are not proof of misconduct.</p>
       </div>
+      {profileOpen && <div className="fixed inset-0 z-30 grid place-items-center bg-slate-950/40 p-4">
+        <form onSubmit={updateProfile} className="w-full max-w-lg rounded-3xl bg-white p-6 shadow-2xl sm:p-8" role="dialog" aria-modal="true" aria-labelledby="profile-title">
+          <div className="flex items-start justify-between gap-4">
+            <div><p className="text-xs font-bold uppercase tracking-[.2em] text-[#009db8]">Admin account</p><h2 id="profile-title" className="mt-2 text-2xl font-semibold">Email & password</h2><p className="mt-2 text-sm text-slate-500">Signed in as {admin?.email}</p></div>
+            <button type="button" onClick={() => setProfileOpen(false)} aria-label="Close account settings" className="rounded-full p-2 text-slate-400 hover:bg-slate-100"><X size={18} /></button>
+          </div>
+          {profileError && <p role="alert" className="mt-5 rounded-xl bg-rose-50 px-4 py-3 text-sm text-rose-700">{profileError}</p>}
+          {profileMessage && <p role="status" className="mt-5 rounded-xl bg-emerald-50 px-4 py-3 text-sm text-emerald-700">{profileMessage}</p>}
+          <label className="mt-6 block text-sm font-medium">Current password
+            <input required type="password" autoComplete="current-password" value={profile.currentPassword} onChange={(event) => setProfile((current) => ({ ...current, currentPassword: event.target.value }))} className="mt-2 w-full rounded-xl border border-slate-200 px-4 py-3 outline-none focus:border-[#00a9c8]" />
+          </label>
+          <label className="mt-4 block text-sm font-medium"><span className="inline-flex items-center gap-2"><Mail size={15} /> New email <span className="font-normal text-slate-400">optional</span></span>
+            <input type="email" autoComplete="email" value={profile.newEmail} onChange={(event) => setProfile((current) => ({ ...current, newEmail: event.target.value }))} placeholder={admin?.email || "name@example.com"} className="mt-2 w-full rounded-xl border border-slate-200 px-4 py-3 outline-none focus:border-[#00a9c8]" />
+          </label>
+          <label className="mt-4 block text-sm font-medium"><span className="inline-flex items-center gap-2"><KeyRound size={15} /> New password <span className="font-normal text-slate-400">optional</span></span>
+            <input type="password" autoComplete="new-password" minLength={12} maxLength={200} value={profile.newPassword} onChange={(event) => setProfile((current) => ({ ...current, newPassword: event.target.value }))} placeholder="At least 12 characters" className="mt-2 w-full rounded-xl border border-slate-200 px-4 py-3 outline-none focus:border-[#00a9c8]" />
+          </label>
+          <p className="mt-3 text-xs leading-5 text-slate-400">Enter your current password to confirm. Changing credentials signs out other admin sessions.</p>
+          <button type="submit" disabled={!profile.newEmail.trim() && !profile.newPassword} className="mt-5 w-full rounded-xl bg-[#0b2031] px-4 py-3.5 font-semibold text-white hover:bg-[#123b52] disabled:cursor-not-allowed disabled:opacity-50">Save account changes</button>
+        </form>
+      </div>}
     </main>
   );
 }

@@ -19,4 +19,8 @@ test("admin session signatures are bound to their cookie values", () => {
   const signature = signAdminSession("admin-id", "nonce", 2_000_000_000_000, "test-secret");
   assert.equal(verifyAdminSignature(signature, signature), true);
   assert.equal(verifyAdminSignature(signature, "00".repeat(32)), false);
+  assert.notEqual(
+    signAdminSession("admin-id", "nonce", 2_000_000_000_000, "test-secret", 1),
+    signature
+  );
 });

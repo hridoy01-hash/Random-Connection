@@ -1,8 +1,8 @@
 import { createHmac, timingSafeEqual } from "node:crypto";
 
-export function signAdminSession(adminId, token, expiresAt, secret) {
+export function signAdminSession(adminId, token, expiresAt, secret, sessionVersion = 0) {
   return createHmac("sha256", secret)
-    .update(`${adminId}.${expiresAt}.${token}`)
+    .update(`${adminId}.${expiresAt}.${token}.${sessionVersion}`)
     .digest("hex");
 }
 

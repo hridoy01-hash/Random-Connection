@@ -49,7 +49,7 @@ npm start
 - MongoDB transaction-based one-to-one matching, match cancellation, next, leave, and stale-room cleanup.
 - Authenticated Socket.IO text messaging, typing indicators, message validation, and server-side timestamps.
 - Temporary in-memory chat messages, reporting with a limited recent-evidence snapshot, and session-level blocking.
-- Admin sign-in, role checks, dashboard counts, report review, temporary/permanent bans, and audit records.
+- Admin sign-in, role checks, dashboard counts, report review, temporary/permanent bans, audit records, and credential updates that invalidate other admin sessions.
 - Request validation, Helmet, restricted CORS, rate limits, secure production cookies, and centralized errors.
 
 ## Deployment and safety notes
